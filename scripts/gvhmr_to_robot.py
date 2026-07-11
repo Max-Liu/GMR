@@ -54,6 +54,13 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
+        "--no_viewer",
+        default=False,
+        action="store_true",
+        help="Run retargeting and saving without launching the MuJoCo viewer.",
+    )
+
+    parser.add_argument(
         "--rate_limit",
         default=False,
         action="store_true",
@@ -61,6 +68,13 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
+
+    if args.no_viewer and args.save_path is None:
+        parser.error("--no_viewer requires --save_path")
+    if args.no_viewer and args.loop:
+        parser.error("--loop cannot be used with --no_viewer")
+    if args.no_viewer and args.record_video:
+        parser.error("--record_video cannot be used with --no_viewer")
 
 
     SMPLX_FOLDER = HERE / ".." / "assets" / "body_models"
@@ -84,11 +98,13 @@ if __name__ == "__main__":
         tgt_robot=args.robot,
     )
     
-    robot_motion_viewer = RobotMotionViewer(robot_type=args.robot,
-                                            motion_fps=aligned_fps,
-                                            transparent_robot=0,
-                                            record_video=args.record_video,
-                                            video_path=f"videos/{args.robot}_{args.gvhmr_pred_file.split('/')[-1].split('.')[0]}.mp4",)
+    robot_motion_viewer = None
+    if not args.no_viewer:
+        robot_motion_viewer = RobotMotionViewer(robot_type=args.robot,
+                                                motion_fps=aligned_fps,
+                                                transparent_robot=0,
+                                                record_video=args.record_video,
+                                                video_path=f"videos/{args.robot}_{args.gvhmr_pred_file.split('/')[-1].split('.')[0]}.mp4",)
     
 
     curr_frame = 0
@@ -119,7 +135,8 @@ if __name__ == "__main__":
         current_time = time.time()
         if current_time - fps_start_time >= fps_display_interval:
             actual_fps = fps_counter / (current_time - fps_start_time)
-            print(f"Actual rendering FPS: {actual_fps:.2f}")
+            fps_label = "processing" if args.no_viewer else "rendering"
+            print(f"Actual {fps_label} FPS: {actual_fps:.2f}")
             fps_counter = 0
             fps_start_time = current_time
         
@@ -130,16 +147,17 @@ if __name__ == "__main__":
         qpos = retarget.retarget(smplx_data)
 
         # visualize
-        robot_motion_viewer.step(
-            root_pos=qpos[:3],
-            root_rot=qpos[3:7],
-            dof_pos=qpos[7:],
-            human_motion_data=retarget.scaled_human_data,
-            # human_motion_data=smplx_data,
-            human_pos_offset=np.array([0.0, 0.0, 0.0]),
-            show_human_body_name=False,
-            rate_limit=args.rate_limit,
-        )
+        if robot_motion_viewer is not None:
+            robot_motion_viewer.step(
+                root_pos=qpos[:3],
+                root_rot=qpos[3:7],
+                dof_pos=qpos[7:],
+                human_motion_data=retarget.scaled_human_data,
+                # human_motion_data=smplx_data,
+                human_pos_offset=np.array([0.0, 0.0, 0.0]),
+                show_human_body_name=False,
+                rate_limit=args.rate_limit,
+            )
         if args.save_path is not None:
             qpos_list.append(qpos)
             
@@ -166,4 +184,5 @@ if __name__ == "__main__":
             
       
     
-    robot_motion_viewer.close()
+    if robot_motion_viewer is not None:
+        robot_motion_viewer.close()
