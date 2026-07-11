@@ -11,6 +11,19 @@ from general_motion_retargeting.utils.smpl import load_gvhmr_pred_file, get_gvhm
 
 from rich import print
 
+
+def create_robot_motion_viewer(args, aligned_fps, viewer_factory=RobotMotionViewer):
+    if args.no_viewer:
+        return None
+    return viewer_factory(
+        robot_type=args.robot,
+        motion_fps=aligned_fps,
+        transparent_robot=0,
+        record_video=args.record_video,
+        video_path=f"videos/{args.robot}_{args.gvhmr_pred_file.split('/')[-1].split('.')[0]}.mp4",
+    )
+
+
 if __name__ == "__main__":
     
     HERE = pathlib.Path(__file__).parent
@@ -69,12 +82,13 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    if args.no_viewer and args.save_path is None:
-        parser.error("--no_viewer requires --save_path")
-    if args.no_viewer and args.loop:
-        parser.error("--loop cannot be used with --no_viewer")
-    if args.no_viewer and args.record_video:
-        parser.error("--record_video cannot be used with --no_viewer")
+    if args.no_viewer:
+        if args.save_path is None:
+            parser.error("--no_viewer requires --save_path")
+        if args.loop:
+            parser.error("--loop cannot be used with --no_viewer")
+        if args.record_video:
+            parser.error("--record_video cannot be used with --no_viewer")
 
 
     SMPLX_FOLDER = HERE / ".." / "assets" / "body_models"
@@ -98,13 +112,7 @@ if __name__ == "__main__":
         tgt_robot=args.robot,
     )
     
-    robot_motion_viewer = None
-    if not args.no_viewer:
-        robot_motion_viewer = RobotMotionViewer(robot_type=args.robot,
-                                                motion_fps=aligned_fps,
-                                                transparent_robot=0,
-                                                record_video=args.record_video,
-                                                video_path=f"videos/{args.robot}_{args.gvhmr_pred_file.split('/')[-1].split('.')[0]}.mp4",)
+    robot_motion_viewer = create_robot_motion_viewer(args, aligned_fps)
     
 
     curr_frame = 0

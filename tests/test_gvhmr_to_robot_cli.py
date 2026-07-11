@@ -4,8 +4,11 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
+
+from scripts import gvhmr_to_robot
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +33,39 @@ def test_help_exposes_no_viewer_mode() -> None:
 
     assert result.returncode == 0
     assert "--no_viewer" in result.stdout
+
+
+def test_default_mode_creates_viewer() -> None:
+    calls: list[dict[str, object]] = []
+    expected_viewer = object()
+
+    def viewer_factory(**kwargs: object) -> object:
+        calls.append(kwargs)
+        return expected_viewer
+
+    args = SimpleNamespace(
+        robot="engineai_pm01",
+        gvhmr_pred_file="dance.pt",
+        record_video=False,
+        no_viewer=False,
+    )
+
+    viewer = gvhmr_to_robot.create_robot_motion_viewer(
+        args,
+        aligned_fps=30,
+        viewer_factory=viewer_factory,
+    )
+
+    assert viewer is expected_viewer
+    assert calls == [
+        {
+            "robot_type": "engineai_pm01",
+            "motion_fps": 30,
+            "transparent_robot": 0,
+            "record_video": False,
+            "video_path": "videos/engineai_pm01_dance.mp4",
+        }
+    ]
 
 
 @pytest.mark.parametrize(
