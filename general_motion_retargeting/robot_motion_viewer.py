@@ -105,7 +105,7 @@ class RobotMotionViewer:
             human_pos_offset=np.array([0.0, 0.0, 0]),
             # rate limit
             rate_limit=True, 
-            follow_camera=True,
+            follow_camera=None,
             ):
         """
         by default visualize robot motion.
@@ -123,6 +123,10 @@ class RobotMotionViewer:
         
         mj.mj_forward(self.model, self.data)
         
+        # 未显式覆盖时沿用构造器设置，避免自由相机每帧被重置。
+        if follow_camera is None:
+            follow_camera = self.camera_follow
+
         if follow_camera:
             self.viewer.cam.lookat = self.data.xpos[self.model.body(self.robot_base).id]
             self.viewer.cam.distance = self.viewer_cam_distance
